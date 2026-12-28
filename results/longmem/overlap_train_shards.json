@@ -1,0 +1,26 @@
+{
+ "000_00000.parquet": {
+  "docs": 726000,
+  "same_url": 1,
+  "same_text": 0,
+  "same_first_2000_chars": 0
+ },
+ "001_00000.parquet": {
+  "docs": 729000,
+  "same_url": 0,
+  "same_text": 0,
+  "same_first_2000_chars": 0
+ },
+ "002_00000.parquet": {
+  "docs": 727000,
+  "same_url": 2,
+  "same_text": 2,
+  "same_first_2000_chars": 2
+ },
+ "003_00000.parquet": {
+  "docs": 734000,
+  "same_url": 1,
+  "same_text": 1,
+  "same_first_2000_chars": 1
+ }
+}

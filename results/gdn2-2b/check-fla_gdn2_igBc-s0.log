@@ -1,0 +1,30 @@
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+{
+ "init_s0": {
+  "same_init": true,
+  "params": 131229000
+ },
+ "init_s1": {
+  "same_init": true,
+  "params": 131229000
+ },
+ "init_s2": {
+  "same_init": true,
+  "params": 131229000
+ },
+ "no_round_max_diff": 0.0,
+ "ladder_dist": 0.0,
+ "grid16_dist": 0.0,
+ "bw_min": 0.0625,
+ "bw_max": 0.9375,
+ "n_gate_calls": 2,
+ "n_bw_tensors": 4,
+ "distinct_decays": 16,
+ "distinct_bw": 15,
+ "grads_finite": true,
+ "gate_params": 12,
+ "grads_reach_gates": true,
+ "causal_max_diff": 0.0,
+ "ALL_OK": true
+}

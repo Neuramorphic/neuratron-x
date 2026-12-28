@@ -1,0 +1,484 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,caption,subcaption}
+\usepackage{tikz,float}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{nxblue}{HTML}{257DE0}
+\definecolor{nxorange}{HTML}{F47230}
+\definecolor{nxink}{HTML}{666666}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!50!black]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+
+\title{NeuraTron X: Shift-and-Add Gates\\for Delta-Rule Language Models, Trained from Scratch}
+\author{Peter Fulle\\Neuramorphic, Inc.}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Recurrent language models with a fixed-size state are attractive for integer hardware, yet the gates that decide, at every token, how much of the state to keep and how strongly to write are still computed and applied in floating point.
+We restrict the forget gate of a gated delta-rule layer to 23 values that a fixed-point datapath applies with a single shift or a shift and one subtraction, $\{2^{-j}\}_{j=1}^{8}\cup\{1-2^{-k}\}_{k=2}^{16}$, and the write strength to the 17 multiples of $1/16$, which need at most two additions or subtractions.
+The restriction holds from the first training step.
+With the ordinary straight-through estimator (STE), five out of five such models diverged; a control that runs the same code without rounding trains normally.
+Clipping the STE to the range of the gate values removes the divergence.
+At 131M parameters, the gated KDA model then matches its floating-point twin: after 2B FineWeb-Edu tokens the validation-perplexity gap is $+0.13\%$ on average over three seeds and $+0.26\%$ for the worst seed, and after 500M tokens the mean gap is $-0.001\%$.
+Storing the recurrent state in 8-bit integers costs at most $+0.32\%$ perplexity on 16K-token sequences, the same as for the floating-point model.
+The same gates, unchanged, carry over to Gated DeltaNet-2 (mean gap $+0.15\%$ at 2B tokens, three seeds), and on multi-query associative recall over 512 tokens they stay within the pre-registered 3-point margin of the floating-point gates at all three widths tested (one seed per run).
+The pass rule for every comparison was committed to the repository before the runs.
+Code, logs and the script that rebuilds every number and figure are released with the paper.
+\end{abstract}
+
+\section{Introduction}
+Linear-attention and state-space language models replace the growing key--value cache of a Transformer with a recurrent state of fixed size~\cite{gdn,kda,gdn2,mamba3}.
+Constant memory per token makes them a good match for small, low-power and bit-exact integer hardware~\cite{neuratensor,gdntile}.
+Much recent work therefore quantizes the state to 8 bits or fewer~\cite{ssdi8,lowbit,linquant,pace,stepquant,damp,joint}.
+The gates have received less attention.
+In a gated delta rule, every token produces a forget factor $\alpha_t\in(0,1)$ per channel and a write strength $\beta_t\in(0,1)$ per head, and both are computed with an exponential or a sigmoid and applied with a multiplication.
+In silicon this means a multiplier, and usually a lookup table, on the path that runs once per token and channel.
+
+This paper asks a narrow question: can a delta-rule language model be trained, from scratch, with gates that only take values a fixed-point datapath can apply without a multiplier, and lose nothing measurable?
+Multiplying a number $x$ by $2^{-j}$ is a right shift, and multiplying it by $1-2^{-k}$ is $x-(x\gg k)$.
+The second family is the useful one for memory: $1-2^{-k}$ keeps information for about $2^k$ tokens, so the values $k=2,\dots,16$ cover memory lengths from 4 to 65{,}536 tokens on a geometric grid (Figure~\ref{fig:ladder}).
+A fixed version of exactly this family is the decay of RetNet~\cite{retnet}; here the model chooses among the values at every token and channel.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figs/fig1_ladder.pdf}
+\caption{The 23 forget-gate values on a memory-length axis. Orange: $2^{-j}$, a single shift (memory under two tokens). Blue: $1-2^{-k}$, one shift and one subtraction, spaced by factors of two from 4 to 64K tokens.}\label{fig:ladder}
+\end{figure}
+
+The first attempt failed.
+With the plain straight-through estimator, every integer-gated model diverged within 150M tokens.
+A control that ran the same code path with the rounding turned off trained normally, which places the fault in the estimator and not in the implementation.
+The remedy turned out to be small: stop the gradient wherever the gate falls outside the range the values can represent.
+We call the method, and the models trained with it, NeuraTron X.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A gate parameterization for gated delta-rule layers in which the forget gate takes 23 shift-and-subtract values and the write strength 17 values, used from the first training step (Section~\ref{sec:method}).
+\item Evidence that the plain STE makes these models diverge, isolated with a no-rounding control, and a fix: clipping the STE to the range of the values (Section~\ref{sec:ablation}).
+\item Three pre-registered three-seed comparisons, KDA at 500M and 2B tokens and Gated DeltaNet-2 at 2B tokens, in which the integer-gated model is within $0.4\%$ perplexity of its floating-point twin on every seed (Section~\ref{sec:results}).
+\item A check that the integer gates do not interfere with an 8-bit recurrent state, and pre-registered tests on 16K-token documents and on associative recall (Sections~\ref{sec:long} and~\ref{sec:mqar}).
+\end{enumerate}
+We report the failed runs together with the successful ones and say plainly what the experiments do not show (Section~\ref{sec:limits}).
+
+\section{Related work}
+\paragraph{Powers of two and shifts in recurrent models.}
+RetNet uses fixed, data-independent per-head decays of the form $1-2^{-5-h}$~\cite{retnet}.
+FPGA accelerators for Mamba quantize the SSM block to powers of two, in LightMamba after training~\cite{lightmamba,fastmamba}, and fractional power-of-two formats have been proposed for multiplier-free LLM inference~\cite{fpot}.
+Firefly~\cite{firefly} deploys spiking state-space models for physiological signals without multipliers; its per-channel leaks take the form $1-2^{-k_1}\mp 2^{-k_2}$ and are fixed onto this grid after floating-point training, without retraining.
+Flint and EGAM~\cite{payatevent} use a fixed memory leak $1-2^{-8}$, applied by shift and subtraction, and a binary write gate trained with a straight-through surrogate; their data-dependent transition is not restricted to such values.
+In spiking networks, the leak of LIF neurons has been trained restricted to $2^{-n}$, $n\in\{0,1,2\}$, so that it becomes a shift~\cite[Sec.~V-B]{adcless}.
+In all of these, the shift-friendly decay is a constant (per channel, per layer or global), not a function of the current token.
+Work on decay spectra argues for geometrically spaced log-decay rates~\cite{post}; the rungs $1-2^{-k}$ have log-decay rates close to $2^{-k}$ and so follow this spacing.
+We did not find a language model whose data-dependent forget gate is restricted to $\{1-2^{-k}\}$ during training from scratch, nor a report of the divergence described in Section~\ref{sec:ablation}; Appendix~\ref{app:search} lists the searches and their limits.
+
+\paragraph{Low-precision recurrent states.}
+8-bit state-space models~\cite{ssdi8}, low-bit states in hybrid models~\cite{lowbit,joint}, functional invariances, rotations among them, for low-precision recurrences~\cite{linquant}, and mixed-precision schemes for delta-rule states~\cite{pace,stepquant,damp} all quantize the state, its updates or both, mostly after training.
+Closest to us, \cite{lowbit} also round the decay gate of pretrained hybrid models, one of them with KDA layers: without training, to levels uniform in the logarithm of the decay rate, at two bits, for at most $+0.27$ WikiText perplexity, with $\beta$ kept in full precision.
+We instead train with rounded gates from the first step, choose levels that make the decay a shift or a shift and a subtraction, and round the write strength as well.
+A paged-state Gated DeltaNet decode tile runs on an FPGA, with outputs and state pages equal to a bit-accurate fixed-point reference~\cite{gdntile}, and a block of a MatMul-free language model has been implemented in fixed point on Intel's Loihi~2, with a lookup table for the logistic sigmoid~\cite{loihi}.
+In a 27B hybrid model, the projections that produce the gates of its Gated DeltaNet layers were the layers least sensitive to post-training NVFP4 quantization~\cite{nvfp4gdn}; there the linear layers are quantized, while we restrict the gate values themselves.
+This line of work is complementary to ours: it lowers the precision of the state, while we change how the gates are computed and applied.
+We use one simple scheme of this kind, an 8-bit state after a Hadamard rotation, only as a check.
+
+\paragraph{Quantization-aware training.}
+The straight-through estimator~\cite{ste} is standard for quantizing weights and activations~\cite{dorefa}; its clipped variant, which zeros the gradient outside the quantizer's range, was introduced for binarized networks~\cite{bnn}.
+Low-precision recurrent networks were studied before the current generation of models~\cite{ott}; quantization-aware training of LSTM and GRU cells quantized their weights, inputs and gated products but kept the gate activations as sigmoids~\cite{effrnn}, and Q-S5 trains state-space models with quantized weights, including the diagonal recurrent matrix, which is fixed rather than computed from each token~\cite{qs5}.
+We apply the clipped estimator to recurrent gates and show that the clipping is what separates training that works from training that diverges.
+
+\section{Method}\label{sec:method}
+\paragraph{Base layer.}
+We use Kimi Delta Attention (KDA)~\cite{kda}, a gated delta rule with per-channel forget gates, through the flash-linear-attention kernels (fla 0.6.2)~\cite{fla}.
+For each head with state $S_t\in\mathbb{R}^{d_k\times d_v}$, key $k_t$, value $v_t$ and query $q_t$,
+\begin{equation}
+S_t = \operatorname{Diag}(\alpha_t)\,S_{t-1} - \beta_t\, k_t\left(k_t^{\top} \operatorname{Diag}(\alpha_t)\, S_{t-1} - v_t^{\top}\right),\qquad o_t = S_t^{\top} q_t .
+\end{equation}
+As in KDA, $\log\alpha_t = -e^{A}\,\mathrm{softplus}(g_t + b)$ per channel and $\beta_t=\sigma(w_\beta^{\top} x_t)$ per head.
+We compute both outside the kernel and pass them in, so that they can be rounded.
+
+\paragraph{Gate values.}
+Let
+\[
+\mathcal{A}=\{2^{-j}\}_{j=1}^{8}\ \cup\ \{1-2^{-k}\}_{k=2}^{16}\qquad(23\text{ values}),
+\qquad
+\mathcal{B}=\{m/16\}_{m=0}^{16}\qquad(17\text{ values}).
+\]
+In the forward pass each $\alpha$ is replaced by the nearest element of $\mathcal{A}$, nearest in log space, and each $\beta$ by $\operatorname{round}(16\beta)/16$.
+In a fixed-point datapath, $\alpha x$ for $\alpha\in\mathcal{A}$ is $x\gg j$ or $x-(x\gg k)$.
+For $\beta=m/16$, $m\le 16$ has at most three nonzero digits in canonical signed-digit form (for example $11=16-4-1$), so $\beta x$ is at most three shifted copies of $x$ added or subtracted.
+The rest of the recurrence, including $k_t^{\top}S$ and the outer products, still needs multiplications; only the gates are changed.
+
+\paragraph{Choosing the value.}
+In our implementation the gates are still computed with $\exp$, softplus and the sigmoid and then rounded, so the choice of value is floating point; only its application is multiplier-free.
+Because $\log\alpha$ is a monotone function of $g_t$ for a fixed channel, and $\beta$ of its pre-activation, the rounded values could instead be selected by comparing the pre-activation with fixed thresholds: 22 per channel for $\alpha$ and 16 for $\beta$.
+We checked this exhaustively in software on the three integer-gated checkpoints trained for 2B tokens.
+For every finite bf16 value of the pre-activation (its precision under autocast) and every channel of every layer, the rounded value never increases with the pre-activation, and 22 thresholds per channel placed on the bf16 grid select exactly the value the trained model uses; for $\beta$, 16 fixed thresholds do the same for every bf16 value.
+Thresholds computed in closed form and stored in float32 disagree with the model on 23 of $1.8\times10^{9}$ (value, channel) pairs, by one step, because of float32 rounding in the reference computation.
+The check is exhaustive for bf16 inputs; a fixed-point datapath would present the pre-activation in another format, for which the thresholds must be recomputed and the equality checked again.
+It verifies the selection rule, not a hardware implementation (Figure~\ref{fig:datapath}).
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=4pt]}, node distance=4mm and 6mm,
+  box/.style={draw=#1, rounded corners=2pt, line width=0.7pt, inner sep=3pt, minimum height=6mm, align=center},
+  op/.style={draw=#1, circle, line width=0.7pt, inner sep=0pt, minimum size=5.5mm},
+  lab/.style={font=\footnotesize\bfseries, anchor=west}]
+\node[lab, text=nxorange] (l1) at (0,1.55) {Floating-point gate};
+\node[box=nxink] (g1) at (0.55,0.75) {$g_t$};
+\node[box=nxorange, right=of g1] (f1) {softplus, $\exp$};
+\node[box=nxorange, right=of f1] (a1) {$\alpha_t\in(0,1)$\\[-1pt]{\scriptsize float}};
+\node[op=nxorange, right=9mm of a1] (m1) {$\times$};
+\node[box=nxink, above=3mm of m1] (x1) {$x$};
+\node[box=nxink, right=of m1] (o1) {$\alpha_t x$};
+\draw[->] (g1) -- (f1); \draw[->] (f1) -- (a1); \draw[->] (a1) -- (m1); \draw[->] (x1) -- (m1); \draw[->] (m1) -- (o1);
+\node[font=\scriptsize, text=nxink, anchor=west] at ($(o1.east)+(2mm,0)$) {one multiplier per channel and token};
+\node[lab, text=nxblue] (l2) at (0,-0.35) {NeuraTron X gate};
+\node[box=nxink] (g2) at (0.55,-1.15) {$g_t$};
+\node[box=nxblue, right=of g2] (c2) {22 thresholds\\[-1pt]{\scriptsize per channel}};
+\node[box=nxblue, right=of c2] (r2) {step $r$\\[-1pt]{\scriptsize 5 bits}};
+\node[box=nxblue, right=6mm of r2] (s2) {$x\gg k$};
+\node[op=nxblue, right=of s2] (m2) {$-$};
+\node[box=nxink, above=3mm of m2] (x2) {$x$};
+\node[box=nxink, right=of m2] (o2) {$x-(x\gg k)$};
+\draw[->] (g2) -- (c2); \draw[->] (c2) -- (r2); \draw[->] (r2) -- node[above, font=\scriptsize]{$k$} (s2); \draw[->] (s2) -- (m2); \draw[->] (x2) -- (m2); \draw[->] (m2) -- (o2);
+\draw[->] (x2.west) -| (s2.north);
+\node[font=\scriptsize, text=nxink, anchor=west] at ($(o2.east)+(2mm,0)$) {shift and subtract, exact};
+\end{tikzpicture}
+\caption{Applying the forget gate to one state entry $x$. Top: KDA computes $\alpha_t$ in floating point and multiplies. Bottom: with the 23 values of $\mathcal{A}$, $\alpha_t x$ is $x-(x\gg k)$ (shown) or $x\gg j$ for the eight short values. Comparing the pre-activation with 22 thresholds per channel selects exactly the value the trained model uses; we verified this in software for every bf16 input, not in hardware. The write strength $\beta\in\{m/16\}$ is applied with at most three shifted copies of the input.}\label{fig:datapath}
+\end{figure}
+
+\paragraph{Plain and clipped STE.}
+Write $Q$ for the rounding of $\log\alpha$ to $\log\mathcal{A}$.
+$Q$ saturates outside $[\log 2^{-8},\,\log(1-2^{-16})]$.
+The plain STE uses $\hat{x} = x + \operatorname{sg}(Q(x)-x)$, where $\operatorname{sg}$ stops the gradient, so the gradient with respect to $x$ is 1 everywhere, including where $Q$ is flat.
+The clipped STE uses $\hat{x} = c(x) + \operatorname{sg}(Q(x)-c(x))$, with $c$ the clamp to that interval, so the gradient is zero where the values saturate.
+The write grid needs no clamp because $\beta\in(0,1)$ already lies inside $[0,1]$.
+In code the change is one line.
+
+\section{Setup}\label{sec:setup}
+\paragraph{Model.}
+131{,}229{,}000 parameters: width 768, 12 layers, 6 heads of dimension 128 in every recurrent layer, GPT-2 BPE vocabulary (50{,}304 entries after padding).
+The floating-point and the integer-gated models have identical parameters; only the forward computation of the gates differs.
+
+\paragraph{Data.}
+FineWeb-Edu, sample-10BT~\cite{fineweb}.
+The 500M-token runs tokenize the first two of its 14 files and the 2B-token runs the first four.
+The first 2M tokens are held out, and validation loss is the mean over 20 fixed batches drawn from them (327{,}680 tokens), the same for every run.
+Training draws windows of 1024 tokens uniformly at random, with replacement, from the rest.
+The two files hold 1{,}503{,}320{,}104 tokens and the four files 3{,}004{,}523{,}761, end-of-text separators included.
+Because windows are drawn with replacement, a 2B-token run covers about $1-e^{-2/3}\approx 49\%$ of its pool at least once and sees some windows more than once; a 500M-token run covers about 28\% of its pool.
+
+\paragraph{Training.}
+Context 1024, batch 16, AdamW with $(\beta_1,\beta_2)=(0.9,0.95)$ and weight decay 0.1 on parameters with two or more dimensions (none on gains, biases and per-head scalars), gradient clipping at norm 1.0, peak learning rate $10^{-3}$ with 2\% linear warm-up and cosine decay to 10\%, bf16 autocast.
+The learning rate was not tuned for either model; both share it, and the comparison is between the two arms under one recipe.
+Runs within a seed are paired: the floating-point and integer-gated models use the same seed, and therefore the same sequence of training windows.
+At 2B tokens (122{,}070 steps) the two KDA models of a seed trained side by side on one A100 80GB in about 17 hours; the Gated DeltaNet-2 runs of Section~\ref{sec:gdn2} used one H100 80GB per run.
+Computing and rounding the gates in PyTorch outside the kernel added about 4\% to wall time; this is a simulation and says nothing about speed on integer hardware.
+
+\paragraph{Metric and pass criteria.}
+The perplexity gap is $\exp(\mathcal{L}_{\text{int}}-\mathcal{L}_{\text{fp}})-1$, the ratio of the two validation perplexities minus one.
+On December 25, before the first integer-gated run, we committed this rule to the repository: the integer-gated model \emph{passes} if the mean gap over three seeds is at most $+1.0\%$, no seed exceeds $+1.5\%$, and the 8-bit state (below) costs at most $+0.5\%$ in the 0--1K and 4--16K position buckets; the idea is \emph{dropped} if the mean gap exceeds $+2.0\%$.
+The 500M and 2B tests applied it unchanged. At 500M the floating-point runs come from an earlier batch with the same code and seeds; at 2B both arms were trained together.
+
+\paragraph{8-bit state check.}
+For each trained model we run four sequences of 16{,}384 held-out tokens token by token, storing the state after every token in 8-bit integers (one absmax scale per key row, after a Hadamard rotation along the value dimension) and reading it back for the next token.
+The cost is the perplexity of this run relative to the same model with an fp32 state, per position bucket.
+The models were trained with a context of 1024, so positions beyond 1024 test length generalization as well.
+
+\section{Results}\label{sec:results}
+\subsection{The plain STE diverges, the code path does not}\label{sec:ablation}
+Five integer-gated models trained with the plain STE (two seeds with only the forget gate rounded, three with both gates rounded) all diverged.
+At 50M tokens they were level with or behind the floating-point model; between 50M and 150M tokens their gradient norm grew from about 1 to between $10^{3}$ and $10^{6}$, and validation loss settled near 7.5 nats (Figure~\ref{fig:ablation}a).
+Rounding only the forget gate was enough to cause it.
+
+To separate the estimator from the implementation, we ran a control that takes the same path (gates computed outside the kernel) but does not round.
+It reached 3.853 nats at 200M tokens against 3.848 for the reference, a gap of $+0.5\%$, inside the 0.4--0.7\% spread we see between seeds.
+With the clipped STE, the integer-gated model reached 3.850 ($+0.2\%$).
+A second fix, mixing floating-point and rounded gates over the first 100M tokens, also trained stably but ended $2.1\%$ behind (Figure~\ref{fig:ablation}b and Table~\ref{tab:fix}).
+These are single-seed runs; differences below about $0.5\%$ between them are noise.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figs/fig3_ablation.pdf}
+\caption{(a) Validation loss with the plain STE (pink, five runs, some stopped once the outcome was clear) and with the other four configurations, whose curves overlap. (b) Perplexity gap at 200M tokens against the floating-point reference, seed 0.}\label{fig:ablation}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lccccc}\toprule
+Model (seed 0) & 50M & 100M & 150M & 200M & gap at 200M\\\midrule
+Floating point & 4.354 & 4.085 & 3.945 & 3.848 & ---\\
+Control: same code, no rounding & 4.353 & 4.085 & 3.947 & 3.853 & $+0.5\%$\\
+Integer gates, plain STE & 4.732 & 6.290 & 7.342 & 7.433 & diverged\\
+Integer gates, gradual rounding & 4.353 & 4.083 & 3.948 & 3.869 & $+2.1\%$\\
+Integer gates, clipped STE & 4.354 & 4.085 & 3.946 & 3.850 & $+0.2\%$\\\bottomrule
+\end{tabular}
+\caption{Validation loss (nats) during the first 200M tokens of the 500M-token schedule.}\label{tab:fix}
+\end{table}
+
+Our reading of the failure is the following.
+Where $\log\alpha$ falls outside the range of $\mathcal{A}$, the rounded value no longer moves when the parameter moves, but the plain STE keeps passing a gradient of 1.
+The optimizer can then push gate pre-activations further out without any change in the forward pass, until a small change in input flips a gate between distant values.
+The clipped STE removes the gradient in exactly that region.
+We have not tested this explanation beyond the fact that the fix works.
+
+\subsection{500M tokens}
+With the clipped STE, the pre-registered three-seed test at 500M tokens passed (Table~\ref{tab:main500}).
+The mean gap is $-0.001\%$, and a $t$-interval over the three seeds is $[-0.08\%, +0.08\%]$.
+The worst 8-bit state cost was $+0.16\%$.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lcccc}\toprule
+Seed & Floating point & Integer gates & Gap & 8-bit state cost (worst bucket)\\\midrule
+0 & 3.4844 & 3.4846 & $+0.02\%$ & $+0.11\%$\\
+1 & 3.4794 & 3.4790 & $-0.04\%$ & $+0.06\%$\\
+2 & 3.4862 & 3.4863 & $+0.01\%$ & $+0.16\%$\\\midrule
+Mean & 3.4833 & 3.4833 & $-0.001\%$ & \\\bottomrule
+\end{tabular}
+\caption{Validation loss (nats) after 500M tokens. The state cost is the larger of the 0--1K and 4--16K buckets, as in the rule. Pass rule: mean gap $\le+1.0\%$, no seed $>+1.5\%$, 8-bit state $\le+0.5\%$.}\label{tab:main500}
+\end{table}
+
+For reference, and outside the pre-registered rule, we trained Gated DeltaNet-2~\cite{gdn2} and Gated DeltaNet~\cite{gdn} in the same setup with three seeds each.
+Their mean validation perplexities are 32.50 and 33.20, against 32.57 for the integer-gated KDA model and 32.57 for floating-point KDA.
+The difference to Gated DeltaNet-2 ($0.2\%$) is smaller than the seed-to-seed spread.
+
+\subsection{2B tokens}
+The 500M-token runs see only 3.8 tokens per parameter, and a gap could open later in training.
+We therefore repeated the test at 2B tokens (15 tokens per parameter) with the same rule, retraining the floating-point model alongside each integer-gated one.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figs/fig2_training.pdf}
+\caption{2B-token runs. (a) Validation perplexity of the floating-point (orange) and integer-gated (blue) models, three seeds each; the six curves lie on top of each other. (b) Gap at each of the ten evaluations. The gap moves between $-0.4\%$ and $+0.6\%$ with no trend and ends between $+0.06\%$ and $+0.26\%$.}\label{fig:train}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lccccc}\toprule
+& \multicolumn{2}{c}{Validation perplexity} & & \multicolumn{2}{c}{8-bit state cost (worst bucket)}\\\cmidrule(lr){2-3}\cmidrule(lr){5-6}
+Seed & Floating point & Integer gates & Gap & Floating point & Integer gates\\\midrule
+0 & 27.73 & 27.75 & $+0.06\%$ & $+0.31\%$ & $+0.32\%$\\
+1 & 27.90 & 27.97 & $+0.26\%$ & $+0.20\%$ & $+0.13\%$\\
+2 & 27.86 & 27.88 & $+0.08\%$ & $+0.25\%$ & $+0.14\%$\\\midrule
+Mean & 27.83 & 27.87 & $+0.13\%$ & & \\\bottomrule
+\end{tabular}
+\caption{After 2B tokens. The worst bucket is the largest cost over the 0--1K, 1--4K and 4--16K buckets. Validation losses (nats): 3.3226/3.3232, 3.3286/3.3313, 3.3270/3.3278.}\label{tab:main2b}
+\end{table}
+
+The test passed (Table~\ref{tab:main2b}, Figure~\ref{fig:train}).
+The mean gap is $+0.13\%$ and the worst seed $+0.26\%$, against limits of $+1.0\%$ and $+1.5\%$.
+With three seeds the $t$-interval is wide, $[-0.14\%, +0.41\%]$, but its upper end is well below the limit.
+For comparison, the floating-point models themselves differ by $0.6\%$ between seeds.
+Averaged over all 30 evaluations the gap is $+0.07\%$.
+
+\subsection{A second layer: Gated DeltaNet-2}\label{sec:gdn2}
+To see whether the method depends on KDA, we applied it unchanged to Gated DeltaNet-2~\cite{gdn2}, under the pass rule used for KDA, fixed before the runs.
+The official layer is kept; only the values it passes to its kernel are rounded: the channel-wise decay to the same 23 values with the clipped STE, and its two channel-wise write-side gates, erase and write, both in $[0,1]$, to multiples of $1/16$ with the plain STE, as $\beta$ in KDA.
+Nothing was tuned for this layer.
+Each seed is paired with a floating-point Gated DeltaNet-2 run of the same seed, trained for 2B tokens under a note committed before it started: same initial weights, same training windows.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lcccc}\toprule
+& \multicolumn{2}{c}{Validation perplexity} & & 8-bit state cost\\\cmidrule(lr){2-3}
+Seed & Floating point & Integer gates & Gap & (integer gates, worst bucket)\\\midrule
+0 & 28.08 & 28.10 & $+0.07\%$ & $+0.16\%$\\
+1 & 28.10 & 28.10 & $+0.01\%$ & $+0.27\%$\\
+2 & 28.07 & 28.18 & $+0.39\%$ & $+0.17\%$\\\midrule
+Mean & 28.08 & 28.13 & $+0.15\%$ & \\\bottomrule
+\end{tabular}
+\caption{Integer gates on Gated DeltaNet-2 after 2B tokens, each seed paired with the floating-point run of the same seed. 8-bit state cost: the largest cost over the 0--1K, 1--4K and 4--16K buckets, relative to the model's own fp32 state.}\label{tab:gdn2}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.62\linewidth]{figs/fig6_gdn2.pdf}
+\caption{Gap of the integer-gated Gated DeltaNet-2 models against their floating-point twins at each evaluation (green; circle seed 0, square seed 1, triangle seed 2), with the KDA gaps of Figure~\ref{fig:train}b for comparison (light blue).}\label{fig:gdn2}
+\end{figure}
+
+The test passed (Table~\ref{tab:gdn2}, Figure~\ref{fig:gdn2}).
+The mean gap is $+0.15\%$ and the worst seed $+0.39\%$, against limits of $+1.0\%$ and $+1.5\%$, and storing the state in 8 bits costs the integer-gated models at most $+0.27\%$, against $+0.5\%$.
+No run diverged.
+Over all 30 evaluations the gap averages $-0.02\%$ and stays between $-0.56\%$ and $+0.45\%$, a range like that of KDA.
+The method, clipped STE included, carried over without change to a second layer with a different set of gates.
+
+The floating-point runs also allow a comparison of the two layers, outside the pass rule and with a reading fixed beforehand.
+The mean perplexity of floating-point Gated DeltaNet-2 is 28.08 (28.08, 28.10, 28.07), against 27.87 for the integer-gated KDA model and 27.83 for floating-point KDA, so the integer-gated KDA model is $0.77\%$ lower (per seed $-1.17\%$, $-0.44\%$, $-0.69\%$).
+At 500M tokens the order was reversed (32.50 against 32.57).
+The learning rate of $10^{-3}$ was not tuned for Gated DeltaNet-2, which has two channel-wise write-side gates, and at 1.3B parameters and 100B tokens its authors report a lower perplexity than for KDA~\cite{gdn2}.
+We read the difference as a property of this setup and scale, not as a ranking of the two layers.
+
+\subsection{8-bit recurrent state}
+Figure~\ref{fig:int8} shows the cost of the 8-bit state for every model and bucket after 2B tokens.
+It never exceeds $+0.32\%$, and it is about the same for the floating-point and the integer-gated models.
+The integer gates therefore neither help nor hurt the 8-bit state; they can be combined with it.
+Four sequences are a small sample, and these numbers should be read as a check rather than a measurement.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.62\linewidth]{figs/fig4_int8_state.pdf}
+\caption{Perplexity cost of storing the recurrent state in 8 bits (with a Hadamard rotation) after every token, relative to an fp32 state, by position. Markers: circle seed 0, square seed 1, triangle seed 2. Models trained with context 1024.}\label{fig:int8}
+\end{figure}
+
+\subsection{Long contexts}\label{sec:long}
+Both models were trained with context 1024, so longer positions test extrapolation.
+The ladder caps the decay at $1-2^{-16}$ and spaces its top values a factor of two apart in memory length, so a cost should appear first at long range.
+Before running, we fixed a test on 64 FineWeb-Edu documents of at least 16{,}385 tokens from file 004 of sample-10BT, which no run tokenized (training and validation use files 000--003), and its reading: a long-context cost is reported if the mean gap at 8K--16K exceeds $+0.5\%$ and its 95\% bootstrap interval over documents excludes zero.
+Such documents are rare: the 64 are spread over the first 43{,}000 documents of the shard and come from 60 sites, mostly scientific articles, encyclopedia entries, historical essays, religious commentaries, literary texts and legal or policy reports, with one podcast transcript (the URLs are in the repository).
+FineWeb-Edu files are not free of copies of each other: three of the 64 documents also appear with identical text in the training files, and a fourth shares its URL with a different text in one of them.
+Without the three copies the gap at 8K--16K is $+0.25\%$ (interval $+0.11\%$ to $+0.39\%$, 61 documents), so the reading does not change; the table keeps all 64, as fixed before running.
+Table~\ref{tab:long} and Figure~\ref{fig:long} show the result.
+The gap at 8K--16K is $+0.24\%$ (interval $+0.10\%$ to $+0.37\%$), below the threshold and about the size of the gap within the training length ($+0.23\%$ at 0--1K).
+It is also smaller than the difference between floating-point seeds on the same documents, up to $0.37\%$ at 8K--16K and $0.60\%$ at 4K--8K.
+The gap at 0--1K is larger than the $+0.13\%$ of the main evaluation, but it is measured on other documents, only 64 of them, and its interval ($-0.17\%$ to $+0.62\%$) contains that value.
+From 0--1K to 4K--16K the loss of both models rises by the same amount, $2.10\%$ and $2.14\%$.
+On 64 windows of concatenated validation text, the setup of the 8-bit check, the gap at 8K--16K is $+0.08\%$; the larger values seen on four such windows ($+0.30\%$ to $+0.72\%$ at 4K--16K) were mostly noise.
+The cap is reached: in the floating-point models, 2.0--3.0\% of the decays lie above $1-2^{-16}$, and the integer-gated models put 2.4--3.2\% of theirs on that value.
+At this scale it costs little.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{lcccc}\toprule
+& \multicolumn{2}{c}{Long documents} & \multicolumn{2}{c}{Concatenated windows}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Positions & Gap & 95\% interval & Gap & 95\% interval\\\midrule
+0--1K & $+0.23\%$ & $[-0.17, +0.62]$ & $+0.27\%$ & $[-0.11, +0.66]$\\
+1K--2K & $+0.05\%$ & $[-0.28, +0.38]$ & $-0.20\%$ & $[-0.57, +0.19]$\\
+2K--4K & $+0.15\%$ & $[-0.21, +0.50]$ & $+0.06\%$ & $[-0.24, +0.36]$\\
+4K--8K & $+0.29\%$ & $[+0.07, +0.53]$ & $0.00\%$ & $[-0.21, +0.20]$\\
+8K--16K & $+0.24\%$ & $[+0.10, +0.37]$ & $+0.08\%$ & $[-0.06, +0.22]$\\\bottomrule
+\end{tabular}
+\caption{Perplexity gap of the integer-gated KDA models against their floating-point twins after 2B tokens, by position, from losses averaged over the three seeds; 64 sequences of 16{,}384 tokens each. Intervals: paired bootstrap over sequences, 10{,}000 resamples (\texttt{paper/figs/make\_figs.py}). Models trained with context 1024.}\label{tab:long}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.62\linewidth]{figs/fig5_long.pdf}
+\caption{Gap by position on 16{,}384-token sequences (Table~\ref{tab:long}), with 95\% bootstrap intervals over the 64 sequences. The pre-registered reading applies to the long documents at 8K--16K: a cost is reported above $+0.5\%$ with an interval that excludes zero.}\label{fig:long}
+\end{figure}
+
+\subsection{Associative recall}\label{sec:mqar}
+Perplexity says little about whether a layer can store many facts and retrieve them later, and the cap on the decay could limit exactly that.
+We therefore ran multi-query associative recall (MQAR) in the style of Zoology~\cite{zoology}, with our own generator and a reading fixed before the runs.
+Each sequence starts with 64 key--value pairs; each key is then queried once, at a random later position, and accuracy is the share of queries answered with the right value.
+Task A uses sequences of 512 tokens and task B of 2{,}048, so the same pairs must be held about four times longer.
+The models have two blocks of width $d\in\{64,128,256\}$ around the official KDA layer, with floating-point or integer gates, and are trained for about 1B tokens at learning rates $10^{-3}$, $3\cdot10^{-3}$ and $10^{-2}$: 36 runs, one seed, one NVIDIA L4 per learning rate.
+For each task and width we compare the best accuracy over the three rates: a difference within 3 points, or both models at 98\% or more, counts as on par; a larger loss for the integer gates is reported as a recall cost.
+A distance rule compares the two tasks: if the mean difference over widths is more than 3 points larger on task B than on task A, a long-distance limit of the ladder is reported.
+Runs cut by the machines' 5-hour limit count as not run, and a (task, width) cell is read only if all six of its runs finished.
+
+Task A finished for all three widths (Table~\ref{tab:mqar}).
+The integer gates are on par at every width: the best accuracies of the floating-point and integer-gated models are 97.5\% and 94.5\% at $d=64$, 99.9\% and 98.9\% at $d=128$, and 99.9\% and 99.9\% at $d=256$.
+At $d=64$ the difference, 2.98 points, is just inside the 3-point limit.
+Within task A, accuracy hardly depends on how far the query is from its key: for the best run of each model it varies by at most 0.54 points across the three distance ranges.
+At the highest learning rate no run of either gate type reached 57\%; the reading takes each model's best rate, so these runs do not enter it.
+
+Task B was mostly not learned within the budget.
+At $d=64$ and $d=128$, only two runs got far above chance: integer-gated runs at $d=64$, which reached 71.1\% and 44.4\%; every floating-point run stayed below 2\% (Table~\ref{tab:mqar}).
+Four other runs, three floating-point and one integer-gated, had begun to lower their loss below the initial plateau by the end, to between 6.55 and 8.15 nats against $\log 4096 = 8.32$ (chance among the values).
+By the letter of the rule, $d=128$ is on par only because both models fail, and $d=64$ is a case the rule did not foresee, with the integer gates 69 points ahead.
+With one seed, and a loss that leaves its plateau abruptly (between steps 6{,}000 and 8{,}000 of 15{,}625 in the best run), we do not read this as an advantage of the integer gates.
+It shows only that the cap on the decay did not stop them from learning recall over 2{,}048 tokens; in that run, accuracy varies by 1.2 points across the three distance ranges (72.0\%, 71.2\% and 70.9\%).
+Over the widths complete in both tasks, 64 and 128, the mean difference is $-34.8$ points on B and $+2.0$ on A, so the distance rule reports no long-distance limit.
+At $d=256$ the three floating-point runs finished, the best at 3.0\%, and the three integer-gated runs were cut by the 5-hour limit, so that cell is incomplete and is not read; of the 36 planned runs, 33 finished.
+The integer-gated runs were cut because they came last in each machine's order, not because they were slower: per run they took between 22\% less and 11\% more time than the floating-point ones.
+Figure~\ref{fig:mqar} summarizes the complete cells.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figs/fig7_mqar.pdf}
+\caption{Associative recall (MQAR): best test accuracy over three learning rates for each gate type, task and width, one seed per run. (a) 512-token sequences: on par at every width. (b) 2{,}048-token sequences: mostly not learned within the budget of about 1B tokens; the integer-gated runs at $d=256$ were cut by the machines' time limit. The 71\% of the integer gates at $d=64$ in (b) comes from one seed and is not read as an advantage. All 36 runs are listed in Table~\ref{tab:mqar}.}\label{fig:mqar}
+\end{figure}
+
+\section{Limitations}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Only the gates are integer.} Weights, activations, the state and every matrix product run in bf16 or fp32. We have not trained a model in which gates, state and weights are all integer, and we have not built or simulated the fixed-point datapath, so no energy or area figure is claimed.
+\item \textbf{One size, one dataset.} All results are for a 131M-parameter model on FineWeb-Edu with GPT-2 tokens. The 2B-token runs reach 15 tokens per parameter, below the compute-optimal ratio for this size, and windows are sampled with replacement from a pool of 3.0B tokens, so some are seen more than once. Whether the gap stays this small at larger scale is open.
+\item \textbf{Two layer types.} The gates were tested on KDA and Gated DeltaNet-2, both gated delta rules, and not on other recurrences such as Mamba.
+\item \textbf{Few reference runs.} Gated DeltaNet was trained to 500M tokens only, and Gated DeltaNet-2 to 500M and 2B, all with the learning rate tuned for neither.
+\item \textbf{Untuned learning rate.} Both arms share a learning rate of $10^{-3}$ that was not tuned for either; a tuned baseline could be stronger.
+\item \textbf{Small evaluation sets.} Validation uses 327{,}680 tokens, the 8-bit check four sequences of 16{,}384 tokens and the long-context test 64. Apart from the recall test, no downstream benchmarks are reported.
+\item \textbf{Recall test.} One seed per run, small models, KDA layers only (not Gated DeltaNet-2), and a budget within which the 2{,}048-token task was mostly not learned, so it says little about recall at long distances.
+\item \textbf{Initialization.} Our layers use fla's default initialization of the short convolution, which differs from the one described in~\cite{gdn2} (fla issue \#2238).
+\end{itemize}
+
+\section{Conclusion}
+A gated delta-rule language model can be trained from scratch with a forget gate that takes only shift-and-subtract values and a write strength that takes only 17 values, with no measurable loss in perplexity at 131M parameters and 2B tokens, provided the straight-through estimator is clipped to the range of the gate values.
+Without the clipping, training diverges.
+The same gates work unchanged on Gated DeltaNet-2, and on associative recall over 512 tokens they stay within 3 points of the floating-point gates (one seed per run).
+They remove the multiplier from the per-token, per-channel application of the forget and write factors and coexist with an 8-bit state; selecting the value by threshold comparisons, without transcendental functions, reproduces the trained gates exactly in a software check, but has not been built in hardware.
+The next steps are integer weights and matrix products in the same model, a larger scale, and a fixed-point implementation in which the savings can be measured.
+
+\section*{Code and data availability}
+Training and evaluation code, English copies of the pre-registrations with the commit times and SHA-256 hashes of the originals, all run logs and result files, and the script that rebuilds every number, table and figure in this paper: \url{https://github.com/Neuramorphic/neuratron-x}.
+The trained checkpoints are not included.
+
+\section*{Acknowledgments}
+The author used Claude (Anthropic) for help with code and editing; all experiments, results and claims were checked by the author.
+
+\appendix
+\section{Literature search}\label{app:search}
+We searched arXiv (through its API and full-text listings) and the web on December 25--28, 2026, for combinations of: power-of-two or dyadic decay, shift-based or shift-and-subtract leak, $1-2^{-k}$ decay, integer or multiplier-free gates, integer-native or bit-exact recurrence, quantization-aware training of recurrent gates, and low-bit recurrent state.
+Titles were checked against the arXiv API.
+The closest work is cited in Section 2.
+The search has gaps: Google Scholar was not used, Semantic Scholar rate-limited our queries, and older neuromorphic hardware literature on shift-based leaky neurons was not surveyed systematically.
+We would be grateful to hear of prior work we missed.
+
+\section{Pre-registration record}\label{app:prereg}
+Each step had a short note in the repository stating what would count as success or failure. The git history fixes their order as follows.
+\begin{itemize}
+\item The pass rule of Section~\ref{sec:setup} was committed on Dec.~25, 2026, 16:22 CLT, before the first integer-gated run.
+\item That first test (plain STE) was closed as failed under this rule, and the result committed at 20:22.
+\item The notes for the no-rounding control and for the two fixes were committed together with their results (Dec.~25, 21:27, and Dec.~26, 00:03). Their file modification times precede the results, but git does not prove the order for these two notes.
+\item The 500M confirmation applied the Dec.~25 rule unchanged. Its short note, which only names the runs, was committed later, on Dec.~27.
+\item The 2B note, which repeats the Dec.~25 rule, was committed on Dec.~26 at 06:58 CLT. The runs had started at about 06:23 (from their logs); their first evaluation came at about 08:08, so no 2B result existed when the note was committed. A later edit at 08:10 changed only the budget and shutdown time.
+\item The note for the Gated DeltaNet-2 runs at 2B tokens was committed on Dec.~27 at 20:42 CLT, before those runs started training (20:55--20:59).
+\item The note for integer gates on Gated DeltaNet-2 was committed on Dec.~27 at 23:06, before those runs started training (23:20, and 00:21 for the seed that waited for a machine).
+\item The notes for the long-context test and for associative recall were committed on Dec.~28 at 01:36, before the machines that ran them were created (01:41--01:44). An addendum to the recall note, on runs cut by the machines' time limit, was committed at 01:55, before any recall result existed.
+\end{itemize}
+The notes up to the 2B repeat were written in Spanish, the later ones in English. The repository includes English copies and, for every committed version of each original note, its commit identifier, commit time and SHA-256 hash. The private history is available on request, so these can be checked against the originals.
+
+\section{Associative recall: all runs}\label{app:mqar}
+\begin{table}[H]\centering\small
+\begin{tabular}{llccccccc}\toprule
+& & \multicolumn{3}{c}{Floating-point gates} & \multicolumn{3}{c}{Integer gates} & \\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Task & $d$ & $10^{-3}$ & $3\cdot10^{-3}$ & $10^{-2}$ & $10^{-3}$ & $3\cdot10^{-3}$ & $10^{-2}$ & $\Delta$ (points)\\\midrule
+A & 64 & 97.5 & 93.6 & 26.3 & 94.5 & 90.4 & 0.0 & $+2.98$\\
+A & 128 & 99.9 & 83.0 & 29.7 & 98.9 & 82.1 & 56.5 & $+1.02$\\
+A & 256 & 99.8 & 99.9 & 0.0 & 99.9 & 75.7 & 0.0 & $+0.01$\\\midrule
+B & 64 & 1.0 & 1.6 & 0.0 & 71.1 & 44.4 & 0.0 & $-69.45$\\
+B & 128 & 0.1 & 0.0 & 0.0 & 0.4 & 0.0 & 0.0 & $-0.25$\\
+B & 256 & 3.0 & 0.0 & 0.0 & n/r & n/r & n/r & --\\\bottomrule
+\end{tabular}
+\caption{MQAR test accuracy (\%) of every run, by task, width $d$, gate type and peak learning rate; one seed each. $\Delta$: best floating-point minus best integer-gated accuracy over the three rates, in percentage points, for cells where all six runs finished. n/r: not run, or cut by the 5-hour limit.}\label{tab:mqar}
+\end{table}
+
+{\small
+\begin{thebibliography}{99}
+\bibitem{gdn} S.~Yang, J.~Kautz, A.~Hatamizadeh. Gated Delta Networks: Improving Mamba2 with Delta Rule. arXiv:2412.06464, 2024.
+\bibitem{kda} Kimi Team. Kimi Linear: An Expressive, Efficient Attention Architecture. arXiv:2510.26692, 2025.
+\bibitem{gdn2} A.~Hatamizadeh, Y.~Choi and J.~Kautz. Gated DeltaNet-2: Decoupling Erase and Write in Linear Attention. arXiv:2605.22791, 2026.
+\bibitem{mamba3} A.~Lahoti et al. Mamba-3: Improved Sequence Modeling using State Space Principles. arXiv:2603.15569, 2026.
+\bibitem{neuratensor} P.~Fulle. NeuraTensor: Binary Spikes as the Input of a Selective State-Space Layer, and the Cost of a Narrow Surrogate Gradient. arXiv:2612.36984, 2026.
+\bibitem{gdntile} C.~Xu and R.~Sankar. The State Is Not the Bottleneck: A Paged-State Gated-DeltaNet Tile on a Tri-Mode Multicast Mesh, Bit-Exact from RTL to Silicon. arXiv:2611.18422, 2026.
+\bibitem{ssdi8} Kim et al. SSDi8: Accurate and Efficient 8-bit Quantization for State Space Duality. arXiv:2608.21952, 2026.
+\bibitem{lowbit} H.~Chen and J.~He. Low-Bit Recurrent States in Hybrid Language Models. arXiv:2609.30950, 2026.
+\bibitem{adcless} M.~P.~E. Apolinario, A.~K. Kosta, U.~Saxena and K.~Roy. Hardware/Software Co-design with ADC-Less In-memory Computing Hardware for Spiking Neural Networks. arXiv:2211.02167, 2022.
+\bibitem{linquant} Tumma et al. LinQuant: Functional Invariances for Low-Precision Linear Recurrences. arXiv:2610.39418, 2026.
+\bibitem{pace} P.~Haller, F.~Laitenberger and A.~Akbik. PACE: Periodic and Channel-Aligned Encoding of Four-Bit Recurrent States. arXiv:2610.29545, 2026.
+\bibitem{stepquant} Yao et al. STEPQuant: When and Where Errors Matter in Delta-Rule Recurrent State Quantization. arXiv:2609.38169, 2026.
+\bibitem{damp} Zhang et al. DAMP: Decay-Aware Mixed-Precision Recurrent-State Quantization. arXiv:2608.27513, 2026.
+\bibitem{joint} Shin. Joint KV-Cache and Recurrent-State Quantization in Hybrid Linear-Attention LLMs. arXiv:2611.38968, 2026.
+\bibitem{retnet} Y.~Sun et al. Retentive Network: A Successor to Transformer for Large Language Models. arXiv:2307.08621, 2023.
+\bibitem{lightmamba} Wei et al. LightMamba: Efficient Mamba Acceleration on FPGA with Quantization and Hardware Co-design. arXiv:2502.15260, 2025.
+\bibitem{fastmamba} A.~Wang, H.~Shao, S.~Ma and Z.~Wang. FastMamba: A High-Speed and Efficient Mamba Accelerator on FPGA with Accurate Quantization. arXiv:2505.18975, 2025.
+\bibitem{fpot} Wee et al. Fractional Power-of-Two Quantization for Efficient and Effective Multiplier-Free LLM Inference. arXiv:2610.21257, 2026.
+\bibitem{firefly} S.~Y.~Lee, H.~Park, R.~Lee and Y.~S.~Yang. Firefly: Multiplier-Free Spiking State-Space Models for Bit-Exact Parallel On-Device Deployment. arXiv:2612.36394, 2026.
+\bibitem{payatevent} S.~Y.~Lee, R.~Lee and Y.~S.~Yang. Pay at the Event: Event-Conditioned Recurrent State Tracking and Associative Recall. arXiv:2612.38664, 2026.
+\bibitem{post} Cao. Optimal Decay Spectra for Linear Recurrences. arXiv:2604.07658, 2026.
+\bibitem{ste} Y.~Bengio, N.~L\'eonard, A.~Courville. Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation. arXiv:1308.3432, 2013.
+\bibitem{bnn} M.~Courbariaux, I.~Hubara, D.~Soudry, R.~El-Yaniv and Y.~Bengio. Binarized Neural Networks: Training Deep Neural Networks with Weights and Activations Constrained to $+1$ or $-1$. arXiv:1602.02830, 2016.
+\bibitem{dorefa} S.~Zhou et al. DoReFa-Net: Training Low Bitwidth Convolutional Neural Networks with Low Bitwidth Gradients. arXiv:1606.06160, 2016.
+\bibitem{zoology} S.~Arora et al. Zoology: Measuring and Improving Recall in Efficient Language Models. arXiv:2312.04927, 2023.
+\bibitem{effrnn} Q.~He et al. Effective Quantization Methods for Recurrent Neural Networks. arXiv:1611.10176, 2016.
+\bibitem{qs5} S.~Abreu et al. Q-S5: Towards Quantized State Space Models. arXiv:2406.09477, 2024.
+\bibitem{loihi} S.~Abreu et al. Neuromorphic Principles for Efficient Large Language Models on Intel Loihi 2. arXiv:2503.18002, 2025.
+\bibitem{nvfp4gdn} S.~Kozyrev and D.~Maiboroda. Why Gated DeltaNet Survives 4-Bit Quantization: NVFP4 W4A4 for the Recurrent Half of a Hybrid 27B LLM. arXiv:2609.04098, 2026.
+\bibitem{ott} J.~Ott et al. Recurrent Neural Networks With Limited Numerical Precision. arXiv:1608.06902, 2016.
+\bibitem{fla} S.~Yang, Y.~Zhang and Z.~Li. FLA: A Triton-Based Library for Hardware-Efficient Implementations of Linear Attention Mechanism. \url{https://github.com/fla-org/flash-linear-attention}, 2024.
+\bibitem{fineweb} G.~Penedo et al. The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale. arXiv:2406.17557, 2024.
+\end{thebibliography}
+}
+\end{document}

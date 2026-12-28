@@ -1,0 +1,13 @@
+fla_gdn2-d768L12-lr0.001-s1 params 131.2M steps 122070 tok/step 16384 qlinear 0 qrest 0 allint False
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+fla_gdn2-d768L12-lr0.001-s1 {'step': 12207, 'tokens': 199999488, 'train': 3.860433578491211, 'val': 3.9139525651931764, 'ppl': 50.096571128170396, 'sec': 1907, 'gnorm': 0.49862319231033325}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 24414, 'tokens': 399998976, 'train': 3.7867512702941895, 'val': 3.7914317727088926, 'ppl': 44.31981076596438, 'sec': 3573, 'gnorm': 0.5630331039428711}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 36621, 'tokens': 599998464, 'train': 3.598184108734131, 'val': 3.7252908825874327, 'ppl': 41.483297758981784, 'sec': 5216, 'gnorm': 0.6447969675064087}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 48828, 'tokens': 799997952, 'train': 3.654144763946533, 'val': 3.668414843082428, 'ppl': 39.18973471872797, 'sec': 6869, 'gnorm': 0.6786091923713684}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 61035, 'tokens': 999997440, 'train': 3.3969507217407227, 'val': 3.6172874331474305, 'ppl': 37.236424414369424, 'sec': 8525, 'gnorm': 0.850721538066864}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 73242, 'tokens': 1199996928, 'train': 3.512213945388794, 'val': 3.551498591899872, 'ppl': 34.86552755421705, 'sec': 10202, 'gnorm': 0.9165562987327576}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 85449, 'tokens': 1399996416, 'train': 3.3032660484313965, 'val': 3.489198696613312, 'ppl': 32.759686738205566, 'sec': 11878, 'gnorm': 1.0509388446807861}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 97656, 'tokens': 1599995904, 'train': 3.2161026000976562, 'val': 3.4166472434997557, 'ppl': 30.46709483930515, 'sec': 13553, 'gnorm': 1.214227557182312}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 109863, 'tokens': 1799995392, 'train': 3.2713887691497803, 'val': 3.3635921239852906, 'ppl': 28.89279118348673, 'sec': 15232, 'gnorm': 1.3108898401260376}
+fla_gdn2-d768L12-lr0.001-s1 {'step': 122070, 'tokens': 1999994880, 'train': 3.2378921508789062, 'val': 3.335702419281006, 'ppl': 28.098112950015764, 'sec': 16911, 'gnorm': 1.5180871486663818}

@@ -1,0 +1,13 @@
+fla_kda-d768L12-lr0.001-s2 params 131.2M steps 122070 tok/step 16384
+<site-packages>/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+fla_kda-d768L12-lr0.001-s2 {'step': 12207, 'tokens': 199999488, 'train': 3.7385106086730957, 'val': 3.9161439299583436, 'ppl': 50.206471360765924, 'sec': 6280, 'gnorm': 0.5184656977653503}
+fla_kda-d768L12-lr0.001-s2 {'step': 24414, 'tokens': 399998976, 'train': 3.85156512260437, 'val': 3.7925097346305847, 'ppl': 44.367611593453894, 'sec': 12288, 'gnorm': 0.5853149890899658}
+fla_kda-d768L12-lr0.001-s2 {'step': 36621, 'tokens': 599998464, 'train': 3.68548846244812, 'val': 3.7258817553520203, 'ppl': 41.50781635278415, 'sec': 18297, 'gnorm': 0.6362138986587524}
+fla_kda-d768L12-lr0.001-s2 {'step': 48828, 'tokens': 799997952, 'train': 3.721736431121826, 'val': 3.668014347553253, 'ppl': 39.17404254771547, 'sec': 24306, 'gnorm': 0.6814346313476562}
+fla_kda-d768L12-lr0.001-s2 {'step': 61035, 'tokens': 999997440, 'train': 3.383488416671753, 'val': 3.611983001232147, 'ppl': 37.03942927185946, 'sec': 30315, 'gnorm': 0.9848666191101074}
+fla_kda-d768L12-lr0.001-s2 {'step': 73242, 'tokens': 1199996928, 'train': 3.518491268157959, 'val': 3.548717665672302, 'ppl': 34.76870378648034, 'sec': 36323, 'gnorm': 0.9206109642982483}
+fla_kda-d768L12-lr0.001-s2 {'step': 85449, 'tokens': 1399996416, 'train': 3.5018091201782227, 'val': 3.4793616056442263, 'ppl': 32.43900658553018, 'sec': 42332, 'gnorm': 1.0424973964691162}
+fla_kda-d768L12-lr0.001-s2 {'step': 97656, 'tokens': 1599995904, 'train': 3.4438376426696777, 'val': 3.4096494197845457, 'ppl': 30.254635723226947, 'sec': 48343, 'gnorm': 1.2023649215698242}
+fla_kda-d768L12-lr0.001-s2 {'step': 109863, 'tokens': 1799995392, 'train': 3.2962493896484375, 'val': 3.3540369987487795, 'ppl': 28.61803171632349, 'sec': 54354, 'gnorm': 1.372022032737732}
+fla_kda-d768L12-lr0.001-s2 {'step': 122070, 'tokens': 1999994880, 'train': 3.127323627471924, 'val': 3.3270341038703917, 'ppl': 27.855602242685848, 'sec': 60364, 'gnorm': 1.4795427322387695}

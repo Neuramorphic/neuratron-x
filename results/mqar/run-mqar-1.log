@@ -1,0 +1,44 @@
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:64:float:1e-3: 2.0 steps/s
+{"run": "A:64:float:1e-3", "acc": 0.9751822916666667, "acc_by_distance": {"<128": 0.971611546549417, "128-256": 0.9754691332947922, ">=256": 0.9761522776437953}, "final_loss": 0.006350323092192411, "sec": 832}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:64:int:1e-3: 19.0 steps/s
+{"run": "A:64:int:1e-3", "acc": 0.9453697916666667, "acc_by_distance": {"<128": 0.9496590836678774, "128-256": 0.9448758613146669, ">=256": 0.9443035616324925}, "final_loss": 0.060807086527347565, "sec": 648}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:128:float:1e-3: 2.0 steps/s
+{"run": "A:128:float:1e-3", "acc": 0.9986614583333333, "acc_by_distance": {"<128": 0.9980564582935066, "128-256": 0.9986250214840393, ">=256": 0.998882138014553}, "final_loss": 7.66805314924568e-05, "sec": 1379}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:128:int:1e-3: 10.3 steps/s
+{"run": "A:128:int:1e-3", "acc": 0.9885052083333333, "acc_by_distance": {"<128": 0.9895813419996177, "128-256": 0.9888282995578194, ">=256": 0.9879415813606864}, "final_loss": 0.0012568486854434013, "sec": 1336}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:256:float:1e-3: 1.7 steps/s
+{"run": "A:256:float:1e-3", "acc": 0.998421875, "acc_by_distance": {"<128": 0.9971643407888867, "128-256": 0.9987031452633552, ">=256": 0.9986440748139485}, "final_loss": 5.455767677631229e-05, "sec": 2608}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  A:256:int:1e-3: 5.2 steps/s
+{"run": "A:256:int:1e-3", "acc": 0.99921875, "acc_by_distance": {"<128": 0.998789269100873, "128-256": 0.9991562631833878, ">=256": 0.9993996667115191}, "final_loss": 8.860343223204836e-05, "sec": 2821}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  B:64:float:1e-3: 22.4 steps/s
+{"run": "B:64:float:1e-3", "acc": 0.010348958333333333, "acc_by_distance": {"<256": 0.00940144155437167, "256-1024": 0.01082938512000833, ">=1024": 0.010153500093724616}, "final_loss": 7.657298564910889, "sec": 467}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  B:64:int:1e-3: 22.8 steps/s
+{"run": "B:64:int:1e-3", "acc": 0.7109479166666667, "acc_by_distance": {"<256": 0.72015042306487, "256-1024": 0.7114853959493934, ">=1024": 0.7086830650032283}, "final_loss": 1.0812816619873047, "sec": 509}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  B:128:float:1e-3: 12.3 steps/s
+{"run": "B:128:float:1e-3", "acc": 0.001140625, "acc_by_distance": {"<256": 0.0014102162331557505, "256-1024": 0.001184463997500911, ">=1024": 0.0010517984712473706}, "final_loss": 8.150184631347656, "sec": 1086}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  B:128:int:1e-3: 11.3 steps/s
+{"run": "B:128:int:1e-3", "acc": 0.0036614583333333334, "acc_by_distance": {"<256": 0.003081583620599603, "256-1024": 0.0035794241682719843, ">=1024": 0.003842709266240393}, "final_loss": 7.0681538581848145, "sec": 1202}
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+  B:256:float:1e-3: 6.3 steps/s
+{"run": "B:256:float:1e-3", "acc": 0.029927083333333333, "acc_by_distance": {"<256": 0.02825655489397263, "256-1024": 0.03022335606810017, ">=1024": 0.030023118738674942}, "final_loss": 6.55063533782959, "sec": 2307}

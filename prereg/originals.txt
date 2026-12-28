@@ -1,0 +1,23 @@
+Pre-registration notes: every committed version.
+One line per committed version: file, full commit id, commit time (CLT, UTC-3), SHA-256 of the file at that commit.
+Notes 1-6 were written in Spanish; only their English copies (prereg/en/1-6) are published. Notes 7-10 were written
+in English and prereg/en/7-10 are the files themselves (latest version), except that cost figures are replaced by
+"[budget detail removed]", as in the English copies of notes 1-6.
+The private history is available on request; anyone holding it can check: git show <commit>:notes/<file> | shasum -a 256
+
+notes/hueco2-prereg.md  a11bdff996299e42378969d7a0de67aa2fa3ba2b  2026-12-25 16:22:12  184a38f99f9df68cd803b0250449fd199d2f40a143295493294f3fd872306087
+notes/hueco2-resultado.md  e023927f7daf69a90b7f4da3e5dec92a6484efbb  2026-12-25 20:22:05  93ca9b01357da8536f05ce56de3651e9be5e58f96af7fa73c2106e4c06cd42bc
+notes/hueco2-resultado.md  3647d59376941b5b30d9294b50de38add6bd5b2b  2026-12-25 21:27:32  64c10745a733ac74bad59889a88b1e91076e99aa9f4234eb42eb3fa923d1eb8c
+notes/hueco2-resultado.md  223781404bbcd572c3353a29f8fc763439b0f6db  2026-12-26 00:03:28  b86d15de99721d36a52333ebc04672f20ce0266b5a4e1d614afd10c45b45a1ab
+notes/hueco2-resultado.md  b881b8daf3135f495e9574bf38bb86ca39a74d58  2026-12-26 02:45:59  edd85bc28b0adaf454a6beea021a065e287c015d65705a3a902fe174626e8aac
+notes/hueco2-control-prereg.md  3647d59376941b5b30d9294b50de38add6bd5b2b  2026-12-25 21:27:32  2f25d6c06e6c7ca857c2e900e50d7ac5705c6485751ba8cfee77167078def187
+notes/hueco2-arreglos-prereg.md  223781404bbcd572c3353a29f8fc763439b0f6db  2026-12-26 00:03:28  d4fade36e2d198907a051d4b9d5f6c0a9cb8226846ee590359f39e54902b6ea5
+notes/hueco2-2b-prereg.md  db2d8bdb5352e51275aa031fa331dd626dc53829  2026-12-26 06:58:34  e8c7350966c9e7a4cc462797b05ba7b0acc96a19c1516d4171aa454af87ee395
+notes/hueco2-2b-prereg.md  efee667a407d1ce2f9be6938a07cf34f9c875b77  2026-12-26 08:10:11  f1ec8c3755feaac068f1cf3878caa697be40fb46d4222a695e71361a9041f85c
+notes/hueco2-confirmacion-prereg.md  623f607fb904c1f3dac49430346f808befd32346  2026-12-27 17:00:58  bfa6456e86a4b9bdecaac438a1efaeb61dd77fb06007bf380004aeeff215a21b
+notes/gdn2-2b-reference-prereg.md  81a4e1cb20656d8ce2f69365bddb88fb51480357  2026-12-27 20:42:07  f44504b76a84a48703833d784dcede0210d3e7563f5b1066f2636111d3d8b72a
+notes/gdn2-intgate-2b-prereg.md  c94f2649782e4ad4517f494505b3bdb525d60337  2026-12-27 23:06:22  e7e9b8d8842a137205dd4dd0d68f21b248f1e8059637d66c490c2600a81e636d
+notes/longmem-2b-prereg.md  5a23b83bca8cb05998f81d9dff6eb7ebc93ce315  2026-12-28 01:36:03  4cd49c3b534f49c1945f45606f7f2d1a4fa5378d206563552be2c679efb712b0
+notes/mqar-prereg.md  5a23b83bca8cb05998f81d9dff6eb7ebc93ce315  2026-12-28 01:36:03  cd68506fc8fd4dd98eff8de5783a45e6beedd79a4751dec8da12cd8b18a2274e
+notes/mqar-prereg.md  550713081e63b92a55873e70c5d1531ebc4b8236  2026-12-28 01:55:22  affb2d0ec54239e5f84bb4ddda8bfc74e7548feafc28abb7a72e426aa30f7daa
+notes/scale-1b-prereg.md  54a0655dfe3a4b9661636c14e846ea6908a278fc  2026-12-28 03:26:50  16385813ab37ea45e3896a8427bcc662db1c62537c9e15030f88c2cdf21c6974

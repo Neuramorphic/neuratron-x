@@ -1,0 +1,13 @@
+fla_gdn2_igBc-d768L12-lr0.001-s1 params 131.2M steps 122070 tok/step 16384 qlinear 0 qrest 0 allint False
+/venv/lib/python3.11/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 12207, 'tokens': 199999488, 'train': 3.8631591796875, 'val': 3.9138479709625242, 'ppl': 50.09133158987245, 'sec': 1920, 'gnorm': 0.5161691904067993}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 24414, 'tokens': 399998976, 'train': 3.7937769889831543, 'val': 3.7915328621864317, 'ppl': 44.32429125894087, 'sec': 3832, 'gnorm': 0.5753253698348999}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 36621, 'tokens': 599998464, 'train': 3.6015427112579346, 'val': 3.7297321438789366, 'ppl': 41.667945654827044, 'sec': 5743, 'gnorm': 0.6161901950836182}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 48828, 'tokens': 799997952, 'train': 3.654367446899414, 'val': 3.6710763454437254, 'ppl': 39.29417721554407, 'sec': 7653, 'gnorm': 0.6893942356109619}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 61035, 'tokens': 999997440, 'train': 3.3946304321289062, 'val': 3.6184408187866213, 'ppl': 37.2793971488473, 'sec': 9564, 'gnorm': 0.8492588996887207}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 73242, 'tokens': 1199996928, 'train': 3.50834321975708, 'val': 3.549907088279724, 'ppl': 34.8100830726456, 'sec': 11473, 'gnorm': 0.9446915984153748}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 85449, 'tokens': 1399996416, 'train': 3.3092851638793945, 'val': 3.485993778705597, 'ppl': 32.6548626974748, 'sec': 13384, 'gnorm': 1.0819940567016602}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 97656, 'tokens': 1599995904, 'train': 3.210275888442993, 'val': 3.4149173498153687, 'ppl': 30.414435564966116, 'sec': 15296, 'gnorm': 1.2112741470336914}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 109863, 'tokens': 1799995392, 'train': 3.264974594116211, 'val': 3.3643353939056397, 'ppl': 28.9142743089798, 'sec': 17208, 'gnorm': 1.3083155155181885}
+fla_gdn2_igBc-d768L12-lr0.001-s1 {'step': 122070, 'tokens': 1999994880, 'train': 3.2301602363586426, 'val': 3.335804355144501, 'ppl': 28.100977301409493, 'sec': 19120, 'gnorm': 1.487991213798523}
