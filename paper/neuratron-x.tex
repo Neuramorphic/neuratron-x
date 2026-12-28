@@ -1,4 +1,4 @@
-% NeuraTron X: A Family of Linear-Attention Language Models with Integer Shift-and-Add Gates.
+% NeuraTron X: Linear-Attention Language Models with Integer Shift-and-Add Gates.
 % Every number in this file is produced by paper/figs/make_figs.py from the raw run logs (numbers.json).
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -11,10 +11,10 @@
 \definecolor{nxorange}{HTML}{F47230}
 \definecolor{nxink}{HTML}{666666}
 \usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!50!black]{hyperref}
-\hypersetup{pdftitle={NeuraTron X: A Family of Linear-Attention Language Models with Integer Shift-and-Add Gates},pdfauthor={Peter Fulle},pdfkeywords={NeuraTron X, linear attention, Gated DeltaNet, Kimi Delta Attention, integer gates, quantization-aware training, straight-through estimator, fixed-point hardware}}
+\hypersetup{pdftitle={NeuraTron X: Linear-Attention Language Models with Integer Shift-and-Add Gates},pdfauthor={Peter Fulle},pdfkeywords={NeuraTron X, linear attention, Gated DeltaNet, Kimi Delta Attention, integer gates, quantization-aware training, straight-through estimator, fixed-point hardware}}
 \captionsetup{font=small,labelfont=bf}
 
-\title{NeuraTron X: A Family of Linear-Attention Language Models\\with Integer Shift-and-Add Gates}
+\title{NeuraTron X: Linear-Attention Language Models\\with Integer Shift-and-Add Gates}
 \author{Peter Fulle\\Neuramorphic, Inc.}
 \date{December 2026}
 
@@ -22,8 +22,8 @@
 \maketitle
 
 \begin{abstract}
-NeuraTron X is a family of linear-attention language models whose gates, which decide at every token how much of the recurrent state to keep and how strongly to write, take values that a fixed-point datapath applies without a multiplier.
-In a gated delta-rule layer, we restrict the forget gate to 23 values, applied with a single shift or a shift and one subtraction, $\{2^{-j}\}_{j=1}^{8}\cup\{1-2^{-k}\}_{k=2}^{16}$, and the write strength to the 17 multiples of $1/16$, which need at most two additions or subtractions.
+Recurrent language models with a fixed-size state are attractive for integer hardware, yet the gates that decide, at every token, how much of the state to keep and how strongly to write are still computed and applied in floating point.
+In NeuraTron X, a linear-attention language model built on gated delta-rule layers, these gates take values that a fixed-point datapath applies without a multiplier: the forget gate is restricted to 23 values, applied with a single shift or a shift and one subtraction, $\{2^{-j}\}_{j=1}^{8}\cup\{1-2^{-k}\}_{k=2}^{16}$, and the write strength to the 17 multiples of $1/16$, which need at most two additions or subtractions.
 The restriction holds from the first training step.
 With the ordinary straight-through estimator (STE), five out of five such models diverged; a control that runs the same code without rounding trains normally.
 Clipping the STE to the range of the gate values removes the divergence.
@@ -56,7 +56,7 @@ The first attempt failed.
 With the plain straight-through estimator, every integer-gated model diverged within 150M tokens.
 A control that ran the same code path with the rounding turned off trained normally, which places the fault in the estimator and not in the implementation.
 The remedy turned out to be small: stop the gradient wherever the gate falls outside the range the values can represent.
-We call the method, and the models trained with it, NeuraTron X; this paper trains two members of the family, on KDA and on Gated DeltaNet-2 layers.
+We call the method, and the models trained with it, NeuraTron X; this paper trains NeuraTron X models with two layer types, KDA and Gated DeltaNet-2.
 
 \paragraph{Contributions.}
 \begin{enumerate}
