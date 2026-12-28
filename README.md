@@ -1,6 +1,6 @@
-# NeuraTron X: shift-and-add gates for delta-rule language models
+# NeuraTron X: linear-attention language models with integer shift-and-add gates
 
-Code, logs and results for the paper *NeuraTron X: Shift-and-Add Gates for Delta-Rule Language Models, Trained from Scratch* (Peter Fulle, Neuramorphic, Inc., 2026).
+Code, logs and results for the paper *NeuraTron X: A Family of Linear-Attention Language Models with Integer Shift-and-Add Gates* (Peter Fulle, Neuramorphic, Inc., 2026).
 
 The forget gate of a Kimi Delta Attention layer is restricted, from the first training step, to 23 values that a fixed-point datapath applies with one shift or one shift and one subtraction, and the write strength to the 17 multiples of 1/16. With a clipped straight-through estimator, a 131M-parameter model trained this way matches its floating-point twin within 0.3% validation perplexity on every seed, at 500M and at 2B tokens. With the plain estimator, training diverges. The same gates, unchanged, carry over to Gated DeltaNet-2 (mean gap +0.15% at 2B tokens, three seeds), and on multi-query associative recall over 512 tokens they stay within 3 points of the floating-point gates at all three widths tested (one seed per run).
 
@@ -62,7 +62,7 @@ Apache License 2.0. FineWeb-Edu is distributed by Hugging Face under its own lic
 
 ```
 @misc{fulle2026neuratronx,
-  title        = {NeuraTron X: Shift-and-Add Gates for Delta-Rule Language Models, Trained from Scratch},
+  title        = {NeuraTron X: A Family of Linear-Attention Language Models with Integer Shift-and-Add Gates},
   author       = {Fulle, Peter},
   year         = {2026},
   howpublished = {\url{https://github.com/Neuramorphic/neuratron-x}}
