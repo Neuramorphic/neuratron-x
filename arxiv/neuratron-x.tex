@@ -87,9 +87,11 @@ We use one simple scheme of this kind, an 8-bit state after a Hadamard rotation,
 
 \paragraph{Multiplier-free and discrete-gate language models.}
 The MatMul-free language model replaces every dense layer by ternary weights and uses an element-wise gated recurrence with a sigmoid forget gate, up to 2.7B parameters~\cite{matmulfree}; one of its blocks has been implemented in fixed point on Intel's Loihi~2, with a lookup table for the logistic sigmoid~\cite{loihi}.
-BitState makes every parameter of a recurrent language model 1-bit and trains it from scratch with an STE; its reset and update gates take discrete values on a uniform integer grid, in a GRU-style update rather than a delta rule~\cite{bitstate}.
+Bi-Mamba binarizes the input and output projections of Mamba-2 models of up to 2.7B parameters, trained from scratch with distillation, and keeps the other parameters and the activations in their original precision~\cite{bimamba}.
+BitState makes every parameter of a recurrent language model 1-bit and trains it from scratch with an STE; its reset and update gates take discrete values on a uniform integer grid, clipped at both ends, in a GRU-style update rather than a delta rule~\cite{bitstate}.
+Its gradient passes through these gates as the derivative of a sigmoid, which fades where the gate saturates, as our clipped STE does; we found no report of divergence or comparison of estimators in it.
 In a 27B hybrid model, the projections that produce the gates of its Gated DeltaNet layers were the layers least sensitive to post-training NVFP4 quantization~\cite{nvfp4gdn}.
-In these models the gates come from a sigmoid, from uniform levels or from quantized linear layers; we place the gate values of a delta-rule layer on values chosen so that applying them needs no multiplier.
+In these models the gates stay in floating point, take uniform levels or come from quantized linear layers; we place the gate values of a delta-rule layer on values chosen so that applying them needs no multiplier.
 
 \paragraph{Quantization-aware training.}
 The straight-through estimator~\cite{ste} is standard for quantizing weights and activations~\cite{dorefa}; its clipped variant, which zeros the gradient outside the quantizer's range, was introduced for binarized networks~\cite{bnn}.
@@ -421,7 +423,7 @@ We searched arXiv (through its API and full-text listings) and the web on Decemb
 Titles were checked against the arXiv API.
 The closest work is cited in Section 2.
 The search has gaps: Google Scholar was not used, Semantic Scholar rate-limited our queries, and older neuromorphic hardware literature on shift-based leaky neurons was not surveyed systematically.
-BitState~\cite{bitstate}, HyVox~\cite{hyvox} and the MatMul-free language model~\cite{matmulfree} were pointed out by readers of a draft; none of them restricts a data-dependent decay to shift-friendly values.
+BitState~\cite{bitstate}, HyVox~\cite{hyvox}, Bi-Mamba~\cite{bimamba} and the MatMul-free language model~\cite{matmulfree} were brought to our attention after this search, in comments on a draft; none of them restricts a data-dependent decay to shift-friendly values.
 We would be grateful to hear of other prior work we missed.
 
 \section{Pre-registration record}\label{app:prereg}
@@ -486,6 +488,7 @@ B & 256 & 3.0 & 0.0 & 0.0 & n/r & n/r & n/r & --\\\bottomrule
 \bibitem{qs5} S.~Abreu et al. Q-S5: Towards Quantized State Space Models. arXiv:2406.09477, 2024.
 \bibitem{matmulfree} R.-J.~Zhu et al. Scalable MatMul-free Language Modeling. arXiv:2406.02528, 2024.
 \bibitem{loihi} S.~Abreu et al. Neuromorphic Principles for Efficient Large Language Models on Intel Loihi 2. arXiv:2503.18002, 2025.
+\bibitem{bimamba} S.~Tang, L.~Ma, H.~Li, M.~Sun and Z.~Shen. Bi-Mamba: Towards Accurate 1-Bit State Space Models. \emph{Transactions on Machine Learning Research}, 2025. arXiv:2411.11843.
 \bibitem{bitstate} S.~Wu and Q.~Yao. BitState: Language Modeling with Binary Parameters and Discrete States. arXiv:2612.01664, 2026.
 \bibitem{nvfp4gdn} S.~Kozyrev and D.~Maiboroda. Why Gated DeltaNet Survives 4-Bit Quantization: NVFP4 W4A4 for the Recurrent Half of a Hybrid 27B LLM. arXiv:2609.04098, 2026.
 \bibitem{ott} J.~Ott et al. Recurrent Neural Networks With Limited Numerical Precision. arXiv:1608.06902, 2016.
