@@ -29,7 +29,7 @@ Clipping the STE to the range of the gate values removes the divergence.
 At 131M parameters, the gated KDA model then matches its floating-point twin: after 2B FineWeb-Edu tokens the validation-perplexity gap is $+0.13\%$ on average over three seeds and $+0.26\%$ for the worst seed, and after 500M tokens the mean gap is $-0.001\%$.
 Storing the recurrent state in 8-bit integers costs at most $+0.32\%$ perplexity on 16K-token sequences, the same as for the floating-point model.
 The same gates, unchanged, carry over to Gated DeltaNet-2 (mean gap $+0.15\%$ at 2B tokens, three seeds), and on multi-query associative recall over 512 tokens they stay within the pre-registered 3-point margin of the floating-point gates at all three widths tested (one seed per run).
-The pass rule for every comparison was committed to the repository before the runs.
+The pass rules of the three-seed comparisons and of the long-context and recall tests were committed to the repository before those runs.
 Code, logs and the script that rebuilds every number and figure are released with the paper.
 \end{abstract}
 
