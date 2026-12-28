@@ -61,7 +61,7 @@ We call the method, and the models trained with it, NeuraTron X.
 \item A gate parameterization for gated delta-rule layers in which the forget gate takes 23 shift-and-subtract values and the write strength 17 values, used from the first training step (Section~\ref{sec:method}).
 \item Evidence that the plain STE makes these models diverge, isolated with a no-rounding control, and a fix: clipping the STE to the range of the values (Section~\ref{sec:ablation}).
 \item Three pre-registered three-seed comparisons, KDA at 500M and 2B tokens and Gated DeltaNet-2 at 2B tokens, in which the integer-gated model is within $0.4\%$ perplexity of its floating-point twin on every seed (Section~\ref{sec:results}).
-\item A check that the integer gates do not interfere with an 8-bit recurrent state, and pre-registered tests on 16K-token documents and on associative recall (Sections~\ref{sec:long} and~\ref{sec:mqar}).
+\item A check that the integer gates do not interfere with an 8-bit recurrent state, and pre-registered tests on 16K-token documents and on associative recall (Sections~\ref{sec:int8}--\ref{sec:mqar}).
 \end{enumerate}
 We report the failed runs together with the successful ones and say plainly what the experiments do not show (Section~\ref{sec:limits}).
 
@@ -71,7 +71,7 @@ RetNet uses fixed, data-independent per-head decays of the form $1-2^{-5-h}$~\ci
 FPGA accelerators for Mamba quantize the SSM block to powers of two, in LightMamba after training~\cite{lightmamba,fastmamba}, and fractional power-of-two formats have been proposed for multiplier-free LLM inference~\cite{fpot}.
 Firefly~\cite{firefly} deploys spiking state-space models for physiological signals without multipliers; its per-channel leaks take the form $1-2^{-k_1}\mp 2^{-k_2}$ and are fixed onto this grid after floating-point training, without retraining.
 Flint and EGAM~\cite{payatevent} use a fixed memory leak $1-2^{-8}$, applied by shift and subtraction, and a binary write gate trained with a straight-through surrogate; their data-dependent transition is not restricted to such values.
-In spiking networks, the leak of LIF neurons has been trained restricted to $2^{-n}$, $n\in\{0,1,2\}$, so that it becomes a shift~\cite[Sec.~V-B]{adcless}.
+In spiking networks, the leak of LIF neurons has been trained restricted to $2^{-n}$, $n\in\{0,1,2\}$, so that it becomes a shift~\cite[Sec.~V-B]{adcless}, and a spiking speaker-identification network for a neuromorphic chip that decays its synaptic currents and membrane voltages by bit shifts is trained for these dynamics, with its learned time constants snapped to the chip's shift grid~\cite{hyvox}.
 In all of these, the shift-friendly decay is a constant (per channel, per layer or global), not a function of the current token.
 Work on decay spectra argues for geometrically spaced log-decay rates~\cite{post}; the rungs $1-2^{-k}$ have log-decay rates close to $2^{-k}$ and so follow this spacing.
 We did not find a language model whose data-dependent forget gate is restricted to $\{1-2^{-k}\}$ during training from scratch, nor a report of the divergence described in Section~\ref{sec:ablation}; Appendix~\ref{app:search} lists the searches and their limits.
@@ -80,14 +80,20 @@ We did not find a language model whose data-dependent forget gate is restricted 
 8-bit state-space models~\cite{ssdi8}, low-bit states in hybrid models~\cite{lowbit,joint}, functional invariances, rotations among them, for low-precision recurrences~\cite{linquant}, and mixed-precision schemes for delta-rule states~\cite{pace,stepquant,damp} all quantize the state, its updates or both, mostly after training.
 Closest to us, \cite{lowbit} also round the decay gate of pretrained hybrid models, one of them with KDA layers: without training, to levels uniform in the logarithm of the decay rate, at two bits, for at most $+0.27$ WikiText perplexity, with $\beta$ kept in full precision.
 We instead train with rounded gates from the first step, choose levels that make the decay a shift or a shift and a subtraction, and round the write strength as well.
-A paged-state Gated DeltaNet decode tile runs on an FPGA, with outputs and state pages equal to a bit-accurate fixed-point reference~\cite{gdntile}, and a block of a MatMul-free language model has been implemented in fixed point on Intel's Loihi~2, with a lookup table for the logistic sigmoid~\cite{loihi}.
-In a 27B hybrid model, the projections that produce the gates of its Gated DeltaNet layers were the layers least sensitive to post-training NVFP4 quantization~\cite{nvfp4gdn}; there the linear layers are quantized, while we restrict the gate values themselves.
+A paged-state Gated DeltaNet decode tile runs on an Agilex~5 FPGA, with outputs and 16-bit state pages equal to a bit-accurate fixed-point reference~\cite{gdntile}.
 This line of work is complementary to ours: it lowers the precision of the state, while we change how the gates are computed and applied.
 We use one simple scheme of this kind, an 8-bit state after a Hadamard rotation, only as a check.
 
+\paragraph{Multiplier-free and discrete-gate language models.}
+The MatMul-free language model replaces every dense layer by ternary weights and uses an element-wise gated recurrence with a sigmoid forget gate, up to 2.7B parameters~\cite{matmulfree}; one of its blocks has been implemented in fixed point on Intel's Loihi~2, with a lookup table for the logistic sigmoid~\cite{loihi}.
+BitState makes every parameter of a recurrent language model 1-bit and trains it from scratch with an STE; its reset and update gates take discrete values on a uniform integer grid, in a GRU-style update rather than a delta rule~\cite{bitstate}.
+In a 27B hybrid model, the projections that produce the gates of its Gated DeltaNet layers were the layers least sensitive to post-training NVFP4 quantization~\cite{nvfp4gdn}.
+In these models the gates come from a sigmoid, from uniform levels or from quantized linear layers; we place the gate values of a delta-rule layer on values chosen so that applying them needs no multiplier.
+
 \paragraph{Quantization-aware training.}
 The straight-through estimator~\cite{ste} is standard for quantizing weights and activations~\cite{dorefa}; its clipped variant, which zeros the gradient outside the quantizer's range, was introduced for binarized networks~\cite{bnn}.
-Low-precision recurrent networks were studied before the current generation of models~\cite{ott}; quantization-aware training of LSTM and GRU cells quantized their weights, inputs and gated products but kept the gate activations as sigmoids~\cite{effrnn}, and Q-S5 trains state-space models with quantized weights, including the diagonal recurrent matrix, which is fixed rather than computed from each token~\cite{qs5}.
+For networks with quantized activations, the identity STE can be unstable near good minima, and a clipped-ReLU STE worked best in deeper networks~\cite{yin}.
+Low-precision recurrent networks were studied before the current generation of models~\cite{ott}; quantization-aware training of LSTM and GRU cells quantized their weights, inputs, hidden states and the products of gate and state, but not the sigmoid gate values themselves~\cite{effrnn}, and Q-S5 trains state-space models with quantized weights, including the diagonal recurrent matrix, which is fixed rather than computed from each token~\cite{qs5}.
 We apply the clipped estimator to recurrent gates and show that the clipping is what separates training that works from training that diverges.
 
 \section{Method}\label{sec:method}
@@ -305,7 +311,7 @@ At 500M tokens the order was reversed (32.50 against 32.57).
 The learning rate of $10^{-3}$ was not tuned for Gated DeltaNet-2, which has two channel-wise write-side gates, and at 1.3B parameters and 100B tokens its authors report a lower perplexity than for KDA~\cite{gdn2}.
 We read the difference as a property of this setup and scale, not as a ranking of the two layers.
 
-\subsection{8-bit recurrent state}
+\subsection{8-bit recurrent state}\label{sec:int8}
 Figure~\ref{fig:int8} shows the cost of the 8-bit state for every model and bucket after 2B tokens.
 It never exceeds $+0.32\%$, and it is about the same for the floating-point and the integer-gated models.
 The integer gates therefore neither help nor hurt the 8-bit state; they can be combined with it.
@@ -414,7 +420,8 @@ We searched arXiv (through its API and full-text listings) and the web on Decemb
 Titles were checked against the arXiv API.
 The closest work is cited in Section 2.
 The search has gaps: Google Scholar was not used, Semantic Scholar rate-limited our queries, and older neuromorphic hardware literature on shift-based leaky neurons was not surveyed systematically.
-We would be grateful to hear of prior work we missed.
+BitState~\cite{bitstate}, HyVox~\cite{hyvox} and the MatMul-free language model~\cite{matmulfree} were pointed out by readers of a draft; none of them restricts a data-dependent decay to shift-friendly values.
+We would be grateful to hear of other prior work we missed.
 
 \section{Pre-registration record}\label{app:prereg}
 Each step had a short note in the repository stating what would count as success or failure. The git history fixes their order as follows.
@@ -456,6 +463,7 @@ B & 256 & 3.0 & 0.0 & 0.0 & n/r & n/r & n/r & --\\\bottomrule
 \bibitem{ssdi8} Kim et al. SSDi8: Accurate and Efficient 8-bit Quantization for State Space Duality. arXiv:2608.21952, 2026.
 \bibitem{lowbit} H.~Chen and J.~He. Low-Bit Recurrent States in Hybrid Language Models. arXiv:2609.30950, 2026.
 \bibitem{adcless} M.~P.~E. Apolinario, A.~K. Kosta, U.~Saxena and K.~Roy. Hardware/Software Co-design with ADC-Less In-memory Computing Hardware for Spiking Neural Networks. arXiv:2211.02167, 2022.
+\bibitem{hyvox} S.~Addy, E.~Calle Ortiz, P.~Shenoy and P.~Nguyen. HyVox: Rethinking Low-Power Voice Intelligence towards Neuromorphic-von Neumann Edge Computing. arXiv:2611.03735, 2026.
 \bibitem{linquant} Tumma et al. LinQuant: Functional Invariances for Low-Precision Linear Recurrences. arXiv:2610.39418, 2026.
 \bibitem{pace} P.~Haller, F.~Laitenberger and A.~Akbik. PACE: Periodic and Channel-Aligned Encoding of Four-Bit Recurrent States. arXiv:2610.29545, 2026.
 \bibitem{stepquant} Yao et al. STEPQuant: When and Where Errors Matter in Delta-Rule Recurrent State Quantization. arXiv:2609.38169, 2026.
@@ -470,11 +478,14 @@ B & 256 & 3.0 & 0.0 & 0.0 & n/r & n/r & n/r & --\\\bottomrule
 \bibitem{post} Cao. Optimal Decay Spectra for Linear Recurrences. arXiv:2604.07658, 2026.
 \bibitem{ste} Y.~Bengio, N.~L\'eonard, A.~Courville. Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation. arXiv:1308.3432, 2013.
 \bibitem{bnn} M.~Courbariaux, I.~Hubara, D.~Soudry, R.~El-Yaniv and Y.~Bengio. Binarized Neural Networks: Training Deep Neural Networks with Weights and Activations Constrained to $+1$ or $-1$. arXiv:1602.02830, 2016.
+\bibitem{yin} P.~Yin, J.~Lyu, S.~Zhang, S.~Osher, Y.~Qi and J.~Xin. Understanding Straight-Through Estimator in Training Activation Quantized Neural Nets. In \emph{ICLR}, 2019. arXiv:1903.05662.
 \bibitem{dorefa} S.~Zhou et al. DoReFa-Net: Training Low Bitwidth Convolutional Neural Networks with Low Bitwidth Gradients. arXiv:1606.06160, 2016.
 \bibitem{zoology} S.~Arora et al. Zoology: Measuring and Improving Recall in Efficient Language Models. arXiv:2312.04927, 2023.
 \bibitem{effrnn} Q.~He et al. Effective Quantization Methods for Recurrent Neural Networks. arXiv:1611.10176, 2016.
 \bibitem{qs5} S.~Abreu et al. Q-S5: Towards Quantized State Space Models. arXiv:2406.09477, 2024.
+\bibitem{matmulfree} R.-J.~Zhu et al. Scalable MatMul-free Language Modeling. arXiv:2406.02528, 2024.
 \bibitem{loihi} S.~Abreu et al. Neuromorphic Principles for Efficient Large Language Models on Intel Loihi 2. arXiv:2503.18002, 2025.
+\bibitem{bitstate} S.~Wu and Q.~Yao. BitState: Language Modeling with Binary Parameters and Discrete States. arXiv:2612.01664, 2026.
 \bibitem{nvfp4gdn} S.~Kozyrev and D.~Maiboroda. Why Gated DeltaNet Survives 4-Bit Quantization: NVFP4 W4A4 for the Recurrent Half of a Hybrid 27B LLM. arXiv:2609.04098, 2026.
 \bibitem{ott} J.~Ott et al. Recurrent Neural Networks With Limited Numerical Precision. arXiv:1608.06902, 2016.
 \bibitem{fla} S.~Yang, Y.~Zhang and Z.~Li. FLA: A Triton-Based Library for Hardware-Efficient Implementations of Linear Attention Mechanism. \url{https://github.com/fla-org/flash-linear-attention}, 2024.
