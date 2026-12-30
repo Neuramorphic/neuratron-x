@@ -16,14 +16,14 @@ for base, kinds in [("fla_gdn2", ("fla_gdn2_igA", "fla_gdn2_igB")), ("fla_kda", 
         print(kind, "load", m.load_state_dict(ref.state_dict()), "params",
               sum(p.numel() for p in m.parameters()), sum(p.numel() for p in ref.parameters()))
         s1, s2 = MF.snap_logdecay, MF.snap16
-        MF.snap_logdecay = MF.snap16 = lambda t: t           # snapping off
+        MF.snap_logdecay = MF.snap16 = lambda t, **k: t           # snapping off
         with torch.no_grad(), torch.autocast("cuda", torch.bfloat16):
             d = (m(x).float() - ref(x).float()).abs().max().item()
         MF.snap_logdecay, MF.snap16 = s1, s2
         seen = {}
         lad = MF._ladder_log(torch.device("cuda"))
-        def spy(t, f=s1):
-            o = f(t); seen["g"] = o.detach(); return o
+        def spy(t, f=s1, **k):
+            o = f(t, **k); seen["g"] = o.detach(); return o
         def spy16(t, f=s2):
             o = f(t); seen["b"] = o.detach(); return o
         MF.snap_logdecay, MF.snap16 = spy, spy16
